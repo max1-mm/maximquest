@@ -4,7 +4,18 @@ pluginManagement {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
 		}
+		// Google's copy of Maven Central, to avoid the rate limit on GitHub
+		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
 		gradlePluginPortal()
+	}
+}
+
+// Send anything that would go to Maven Central (including what Loom adds) to the same copy
+gradle.beforeProject { project ->
+	project.repositories.configureEach { repo ->
+		if (repo instanceof MavenArtifactRepository && repo.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+			repo.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+		}
 	}
 }
 
