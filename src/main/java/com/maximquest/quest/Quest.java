@@ -1,0 +1,55 @@
+package com.maximquest.quest;
+
+import java.util.UUID;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.minecraft.core.UUIDUtil;
+
+public final class Quest {
+	public final UUID id;
+	public final QuestType type;
+	public final String target;
+	public final int amount;
+	public final Rarity rarity;
+	public final int difficulty;
+	/** Empty string when the reward is XP. */
+	public final String rewardItem;
+	public final int rewardCount;
+	public final int xp;
+	public int progress;
+	public boolean pinned;
+	public boolean announced;
+
+	public Quest(UUID id, QuestType type, String target, int amount, Rarity rarity, int difficulty,
+			String rewardItem, int rewardCount, int xp, int progress, boolean pinned, boolean announced) {
+		this.id = id;
+		this.type = type;
+		this.target = target;
+		this.amount = amount;
+		this.rarity = rarity;
+		this.difficulty = difficulty;
+		this.rewardItem = rewardItem;
+		this.rewardCount = rewardCount;
+		this.xp = xp;
+		this.progress = progress;
+		this.pinned = pinned;
+		this.announced = announced;
+	}
+
+	public static final Codec<Quest> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			UUIDUtil.STRING_CODEC.fieldOf("id").forGetter((Quest q) -> q.id),
+			Codec.STRING.xmap(QuestType::valueOf, QuestType::name).fieldOf("type").forGetter((Quest q) -> q.type),
+			Codec.STRING.fieldOf("target").forGetter((Quest q) -> q.target),
+			Codec.INT.fieldOf("amount").forGetter((Quest q) -> q.amount),
+			Codec.STRING.xmap(Rarity::valueOf, Rarity::name).fieldOf("rarity").forGetter((Quest q) -> q.rarity),
+			Codec.INT.fieldOf("difficulty").forGetter((Quest q) -> q.difficulty),
+			Codec.STRING.fieldOf("reward_item").forGetter((Quest q) -> q.rewardItem),
+			Codec.INT.fieldOf("reward_count").forGetter((Quest q) -> q.rewardCount),
+			Codec.INT.fieldOf("xp").forGetter((Quest q) -> q.xp),
+			Codec.INT.fieldOf("progress").forGetter((Quest q) -> q.progress),
+			Codec.BOOL.fieldOf("pinned").forGetter((Quest q) -> q.pinned),
+			Codec.BOOL.fieldOf("announced").forGetter((Quest q) -> q.announced)
+	).apply(instance, Quest::new));
+}

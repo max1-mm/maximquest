@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "maximquest",
+	"version": "${version}",
+	"name": "MaximQuest",
+	"description": "A quest board with pinnable quests and a barter auction house.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.maximquest.MaximQuest"]
+	},
+	"mixins": ["maximquest.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

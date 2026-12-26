@@ -1,0 +1,8 @@
+{
+	"required": true,
+	"package": "com.maximquest.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": ["BlockItemMixin", "ServerPlayerMixin"],
+	"injectors": { "defaultRequire": 1 },
+	"overwrites": { "requireAnnotations": true }
+}
