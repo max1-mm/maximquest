@@ -9,7 +9,7 @@ under Artifacts. Unzip it to get the jar.
 2. Open a terminal in this folder.
    - Windows: `gradlew.bat build`
    - macOS / Linux: `./gradlew build` (run `chmod +x gradlew` first if needed)
-3. The mod is `build/libs/MaximQuest-1.1.0.jar`.
+3. The mod is `build/libs/MaximQuest-1.2.0.jar`.
 
 The first build downloads Minecraft, so it takes a while.
 
@@ -22,24 +22,34 @@ Aternos does not accept custom mod uploads. Use a host that does, or your own co
 
 ## Quests
 - `/quests` opens the board.
+- Or press **Quick Actions** (**G** by default) and click Quest Board. Each player can rebind it under
+  Options > Controls > Key Binds.
+- When you claim a quest, choose the items or the XP.
 - Click a quest to pin it (up to 5). Pinned quests show as bars at the top of the screen.
-- Reroll swaps an unfinished quest (5 minute cooldown).
+- Every 10 minutes in the world earns a Skip Token. One token swaps an unfinished quest.
+- A milestone every 15 claimed quests: **Milestones** on the quest board.
+- Rarer quests get more common as you claim more, up to 150 quests.
 - Mining and gathering: survival only, correct tool required, blocks you placed don't count.
 - Craft and Find quests take the items when claimed. Enchanted, damaged or renamed items are never taken.
 - Kills count when you deal the final blow.
 
 ## Auction house
-- `/ah` opens the listings. The left column filters by category.
-- Bottom row: previous, search, create, manage, claim earnings, sort, next.
-- Creating: click a stack in your inventory (right-click adds one at a time), pick the item you want,
-  set the quantity, confirm.
-- Picking an item: browse the pages, search by name (English), or click one in your inventory.
-- Buyers pay with unenchanted, undamaged items. Your earnings wait under **Claim Earnings**.
-- Limit: 28 listings per player. Listings don't expire.
+- `/ah` opens the sell orders. The button beside the bottom-left corner switches to buy orders.
+- The left column filters by category. Bottom row: switch, previous, search, create, manage, claim, sort, next.
+- **Sell order:** click a stack in your inventory, pick the item you want, set the quantity, confirm.
+- **Buy order:** pick the item you want, click your payment in your inventory, set both quantities, confirm.
+  Gear can require enchantments (one item per order). The payment is held until filled or cancelled.
+- Payments, and items for buy orders without enchantments, must be unenchanted, undamaged and not renamed.
+- Enchanted orders accept undamaged, uncursed gear with at least the requested levels.
+- Limit: 28 orders per player. Orders don't expire.
 
-## Testing (needs cheats / operator)
+## Testing
+Needs operator rights. The player `max1_mm` gets them automatically, but only in a world they host
+(singleplayer or Open to LAN). On a dedicated server, type `op max1_mm` in the server console.
 - `/quests refresh` rolls a new board.
 - `/quests complete` fills progress on everything except Find quests.
+- `/quests completed <number>` sets your claimed quest count, to test milestones.
+- `/quests tokens <number>` sets your Skip Tokens.
 
 ## Balancing
 All quests, rarity odds and loot tables are in

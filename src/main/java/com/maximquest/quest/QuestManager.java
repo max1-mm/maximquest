@@ -33,11 +33,14 @@ public final class QuestManager {
 
 	static final int ACTION_PIN = 0;
 	static final int ACTION_CLAIM = 1;
-	static final int ACTION_REROLL = 2;
+	static final int ACTION_SKIP = 2;
+	static final int ACTION_CLAIM_XP = 3;
 
 	private static final int BOARD_SIZE = 8;
 	private static final int MAX_PINNED = 5;
-	private static final long REROLL_COOLDOWN_MS = 5 * 60 * 1000L;
+	/** Ten minutes of game time. */
+	private static final int TOKEN_TICKS = 10 * 60 * 20;
+	private static final int UPDATE_EVERY = 10;
 	private static final Random RANDOM = new Random();
 	private static int ticks;
 
@@ -49,8 +52,16 @@ public final class QuestManager {
 		ModState state = state(player);
 		PlayerQuests data = state.players.computeIfAbsent(player.getUUID(), id -> new PlayerQuests());
 		while (data.quests.size() < BOARD_SIZE) {
-			data.quests.add(QuestPool.generate(RANDOM, taken(data)));
+			data.quests.add(QuestPool.generate(RANDOM, taken(data), data.completed));
 			state.setDirty();
+		}
+		// Copper rewards were removed; convert any saved by an older version.
+		for (Quest quest : data.quests) {
+			if (quest.rewardItem.equals("minecraft:copper_ingot")) {
+				quest.rewardItem = "minecraft:iron_ingot";
+				quest.rewardCount = Math.max(1, quest.rewardCount / 2);
+				state.setDirty();
+			}
 		}
 		return data;
 	}
@@ -121,11 +132,33 @@ public final class QuestManager {
 	}
 
 	public static void tick(MinecraftServer server) {
-		if (++ticks % 10 != 0) return;
+		if (++ticks % UPDATE_EVERY != 0) return;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			earnTokens(player);
 			update(player);
 			if (player.containerMenu instanceof GuiMenu menu && menu.refresh != null) menu.refresh.run();
 		}
+	}
+
+	private static void earnTokens(ServerPlayer player) {
+		PlayerQuests data = board(player);
+		data.tokenTicks += UPDATE_EVERY;
+		if (data.tokenTicks >= TOKEN_TICKS) {
+			data.tokenTicks -= TOKEN_TICKS;
+			data.skipTokens++;
+			player.sendSystemMessage(Component.literal("You earned a Skip Token! You now have " + data.skipTokens + ".")
+					.withStyle(ChatFormatting.AQUA));
+		}
+		state(player).setDirty();
+	}
+
+	static int secondsToNextToken(PlayerQuests data) {
+		return Math.max(0, (TOKEN_TICKS - data.tokenTicks + 19) / 20);
+	}
+
+	static boolean claimable(ServerPlayer player, Quest quest) {
+		return quest.progress >= quest.amount && (!quest.type.consumesItems()
+				|| Stacks.countPlain(player.getInventory(), Stacks.item(quest.target)) >= quest.amount);
 	}
 
 	/** Recalculates inventory-based progress, announces completions and updates the pinned bars. */
@@ -175,10 +208,12 @@ public final class QuestManager {
 					quest.pinned = !quest.pinned;
 				}
 			}
-			case ACTION_CLAIM -> claim(player, data, quest);
-			case ACTION_REROLL -> {
-				if (System.currentTimeMillis() >= data.rerollReadyAt) {
-					data.rerollReadyAt = System.currentTimeMillis() + REROLL_COOLDOWN_MS;
+			case ACTION_CLAIM -> claim(player, data, quest, false);
+			case ACTION_CLAIM_XP -> claim(player, data, quest, true);
+			case ACTION_SKIP -> {
+				// Never spend a token on a quest that is ready to claim.
+				if (data.skipTokens > 0 && !claimable(player, quest)) {
+					data.skipTokens--;
 					replace(data, quest);
 				}
 			}
@@ -191,11 +226,13 @@ public final class QuestManager {
 
 	private static void replace(PlayerQuests data, Quest quest) {
 		int index = data.quests.indexOf(quest);
-		data.quests.set(index, QuestPool.generate(RANDOM, taken(data)));
+		data.quests.set(index, QuestPool.generate(RANDOM, taken(data), data.completed));
 	}
 
-	private static void claim(ServerPlayer player, PlayerQuests data, Quest quest) {
+	private static void claim(ServerPlayer player, PlayerQuests data, Quest quest, boolean takeXp) {
 		if (quest.progress < quest.amount) return;
+		// Quests saved by an older build only have one of the two rewards.
+		if (takeXp ? quest.xp <= 0 : quest.rewardItem.isEmpty()) return;
 
 		if (quest.type.consumesItems()) {
 			Item item = Stacks.item(quest.target);
@@ -207,22 +244,43 @@ public final class QuestManager {
 			Stacks.removePlain(player.getInventory(), item, quest.amount);
 		}
 
-		if (quest.xp > 0) {
+		if (takeXp) {
 			player.giveExperiencePoints(quest.xp);
 		} else {
-			ModState state = state(player);
-			for (ItemStack stack : Stacks.split(Stacks.item(quest.rewardItem), quest.rewardCount)) {
-				ItemStack rest = Stacks.insert(player.getInventory(), stack);
-				if (!rest.isEmpty()) {
-					state.addToBin(player.getUUID(), rest);
-					player.sendSystemMessage(Component.literal("Inventory full: the rest is waiting under /ah > Claim.")
-							.withStyle(ChatFormatting.YELLOW));
-				}
-			}
+			give(player, quest.rewardItem, quest.rewardCount);
 		}
 
 		player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1f, 1f);
+		data.completed++;
+		if (data.completed % Milestones.STEP == 0) {
+			player.sendSystemMessage(Component.literal("Milestone reached: " + data.completed
+					+ " quests! Claim it under /quests > Milestones.").withStyle(ChatFormatting.GOLD));
+		}
 		replace(data, quest);
+	}
+
+	/** Gives items, holding anything that doesn't fit in the auction house escrow. */
+	private static void give(ServerPlayer player, String itemId, int count) {
+		for (ItemStack stack : Stacks.split(Stacks.item(itemId), count)) {
+			ItemStack rest = Stacks.insert(player.getInventory(), stack);
+			if (!rest.isEmpty()) {
+				state(player).addToBin(player.getUUID(), rest);
+				player.sendSystemMessage(Component.literal("Inventory full: the rest is waiting under /ah > Claim.")
+						.withStyle(ChatFormatting.YELLOW));
+			}
+		}
+	}
+
+	static void claimMilestone(ServerPlayer player, int tier) {
+		PlayerQuests data = board(player);
+		if (tier < 1 || data.completed / Milestones.STEP < tier || data.claimedMilestones.contains(tier)) return;
+		data.claimedMilestones.add(tier);
+		state(player).setDirty();
+
+		Milestones.Reward reward = Milestones.reward(tier);
+		for (Milestones.Item item : reward.items()) give(player, item.id(), item.count());
+		player.giveExperiencePoints(reward.xp());
+		player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1f, 1f);
 	}
 
 	public static void debugComplete(ServerPlayer player) {
@@ -236,8 +294,19 @@ public final class QuestManager {
 	public static void debugRefresh(ServerPlayer player) {
 		PlayerQuests data = board(player);
 		data.quests.clear();
-		data.rerollReadyAt = 0;
 		state(player).setDirty();
 		update(player);
+	}
+
+	public static void debugSetCompleted(ServerPlayer player, int amount) {
+		board(player).completed = amount;
+		state(player).setDirty();
+		player.sendSystemMessage(Component.literal("Completed quests set to " + amount + "."));
+	}
+
+	public static void debugSetTokens(ServerPlayer player, int amount) {
+		board(player).skipTokens = amount;
+		state(player).setDirty();
+		player.sendSystemMessage(Component.literal("Skip Tokens set to " + amount + "."));
 	}
 }

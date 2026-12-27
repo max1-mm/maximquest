@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:multi_action",
+  "title": "MaximQuest",
+  "pause": false,
+  "columns": 1,
+  "actions": [
+    { "label": "Quest Board", "action": { "type": "minecraft:run_command", "command": "/quests" } },
+    { "label": "Auction House", "action": { "type": "minecraft:run_command", "command": "/ah" } }
+  ]
+}

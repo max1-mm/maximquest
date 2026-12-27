@@ -31,8 +31,12 @@ public final class QuestPool {
 	private record Loot(String item, double weight, int min, int max) {
 	}
 
-	private static final double XP_CHANCE = 0.3;
 	private static final int XP_PER_NETHERITE = 500;
+
+	private static final double RAW_CHANCE = 0.4;
+	private static final double RAW_BONUS = 1.25;
+	/** Completed quests after which rarity odds stop improving. */
+	public static final int RARITY_CAP = 150;
 
 	private static final List<Entry> ENTRIES = new ArrayList<>();
 	/** Block ids used by mine/gather quests; player-placed copies of these don't count. */
@@ -155,11 +159,11 @@ public final class QuestPool {
 	private static List<Loot> table(Rarity rarity) {
 		return switch (rarity) {
 			case COMMON -> List.of(
-					new Loot("coal", 34, 6, 16), new Loot("copper_ingot", 30, 4, 12), new Loot("iron_ingot", 24, 2, 6),
-					new Loot("gold_ingot", 11, 1, 4), new Loot("diamond", 0.5, 1, 1), new Loot("emerald", 0.5, 1, 1));
+					new Loot("coal", 46, 6, 16), new Loot("iron_ingot", 39, 2, 6), new Loot("gold_ingot", 14, 1, 4),
+					new Loot("diamond", 0.5, 1, 1), new Loot("emerald", 0.5, 1, 1));
 			case UNCOMMON -> List.of(
-					new Loot("copper_ingot", 28, 8, 20), new Loot("iron_ingot", 30, 4, 10), new Loot("gold_ingot", 22, 3, 8),
-					new Loot("diamond", 14, 1, 2), new Loot("emerald", 6, 1, 3));
+					new Loot("iron_ingot", 46, 4, 10), new Loot("gold_ingot", 32, 3, 8),
+					new Loot("diamond", 15, 1, 2), new Loot("emerald", 7, 1, 3));
 			case RARE -> List.of(
 					new Loot("iron_ingot", 28, 8, 20), new Loot("gold_ingot", 30, 6, 14),
 					new Loot("diamond", 26, 2, 4), new Loot("emerald", 16, 3, 8));
@@ -179,20 +183,39 @@ public final class QuestPool {
 		return min + random.nextInt(max - min + 1);
 	}
 
-	private static Rarity rollRarity(Random random) {
+	/** Spawn weight after a player has completed this many quests. Changes stop at RARITY_CAP. */
+	public static double weight(Rarity rarity, int completed) {
+		double progress = Math.min(1.0, (double) completed / RARITY_CAP);
+		double change = switch (rarity) {
+			case COMMON -> -0.5;
+			case UNCOMMON -> 0;
+			case RARE -> 0.5;
+			case EPIC -> 1.0;
+			case LEGENDARY -> 1.5;
+			case MYTHIC -> 2.0;
+		};
+		return rarity.weight * (1 + progress * change);
+	}
+
+	/** Chance from 0 to 100 of a new quest having this rarity. */
+	public static double chance(Rarity rarity, int completed) {
 		double total = 0;
-		for (Rarity rarity : Rarity.values()) total += rarity.weight;
-		double roll = random.nextDouble() * total;
+		for (Rarity other : Rarity.values()) total += weight(other, completed);
+		return 100 * weight(rarity, completed) / total;
+	}
+
+	private static Rarity rollRarity(Random random, int completed) {
+		double roll = random.nextDouble() * 100;
 		for (Rarity rarity : Rarity.values()) {
-			roll -= rarity.weight;
+			roll -= chance(rarity, completed);
 			if (roll < 0) return rarity;
 		}
 		return COMMON;
 	}
 
 	/** Creates a quest whose objective is not already in the taken set. */
-	public static Quest generate(Random random, Set<String> taken) {
-		Rarity rarity = rollRarity(random);
+	public static Quest generate(Random random, Set<String> taken, int completed) {
+		Rarity rarity = rollRarity(random, completed);
 		List<Entry> options = ENTRIES.stream()
 				.filter(e -> e.rarity() == rarity && !taken.contains(e.type() + e.target()))
 				.toList();
@@ -209,22 +232,17 @@ public final class QuestPool {
 		int difficulty = Math.min(6, entry.rarity().ordinal() + 1 + (big ? 1 : 0));
 		double bonus = big ? 1.25 : 1.0;
 
-		boolean giveXp = random.nextDouble() < XP_CHANCE;
-		String rewardItem = "";
-		int rewardCount = 0;
-		int xp = 0;
+		// Both rewards are rolled; the player picks one when claiming.
+		String rewardItem;
+		int rewardCount;
+		int xp;
 
 		if (entry.netheriteMax() > 0) {
-			int ingots = between(random, entry.netheriteMin(), entry.netheriteMax());
-			if (giveXp) {
-				xp = ingots * XP_PER_NETHERITE;
-			} else {
-				rewardItem = "minecraft:netherite_ingot";
-				rewardCount = ingots;
-			}
-		} else if (giveXp) {
-			xp = (int) (between(random, entry.rarity().minXp, entry.rarity().maxXp) * bonus);
+			rewardItem = "minecraft:netherite_ingot";
+			rewardCount = between(random, entry.netheriteMin(), entry.netheriteMax());
+			xp = rewardCount * XP_PER_NETHERITE;
 		} else {
+			xp = (int) (between(random, entry.rarity().minXp, entry.rarity().maxXp) * bonus);
 			List<Loot> table = table(entry.rarity());
 			double total = table.stream().mapToDouble(Loot::weight).sum();
 			double roll = random.nextDouble() * total;
@@ -238,6 +256,13 @@ public final class QuestPool {
 			}
 			rewardItem = "minecraft:" + chosen.item();
 			rewardCount = (int) Math.ceil(between(random, chosen.min(), chosen.max()) * bonus);
+
+			// Iron and gold sometimes come raw, with a quarter more of them (rounded up).
+			boolean metal = chosen.item().equals("iron_ingot") || chosen.item().equals("gold_ingot");
+			if (metal && random.nextDouble() < RAW_CHANCE) {
+				rewardItem = "minecraft:raw_" + chosen.item().replace("_ingot", "");
+				rewardCount = (int) Math.ceil(rewardCount * RAW_BONUS);
+			}
 		}
 
 		return new Quest(UUID.randomUUID(), entry.type(), entry.target(), amount, entry.rarity(), difficulty,

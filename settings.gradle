@@ -4,7 +4,7 @@ pluginManagement {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
 		}
-		// Google's copy of Maven Central, to avoid the rate limit on GitHub
+		// Google's copy of Maven Central, which GitHub's build machines can reach without rate limits
 		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
 		gradlePluginPortal()
 	}

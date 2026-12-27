@@ -14,9 +14,8 @@ public final class Quest {
 	public final int amount;
 	public final Rarity rarity;
 	public final int difficulty;
-	/** Empty string when the reward is XP. */
-	public final String rewardItem;
-	public final int rewardCount;
+	public String rewardItem;
+	public int rewardCount;
 	public final int xp;
 	public int progress;
 	public boolean pinned;

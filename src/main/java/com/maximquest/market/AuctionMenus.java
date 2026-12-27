@@ -39,9 +39,11 @@ public final class AuctionMenus {
 	private static final int PICK_PRICE = 0;
 	private static final int PICK_SEARCH = 1;
 	private static final int PICK_CURRENCY = 2;
+	private static final int PICK_WANTED = 3;
 
-	private static final int MAX_LISTINGS = 28;
-	private static final int MAX_PRICE = 2304;
+	/** Sell and buy orders combined, per player. */
+	static final int MAX_LISTINGS = 28;
+	static final int MAX_PRICE = 2304;
 	private static final int PAGE_SIZE = 35;
 
 	private enum Sort {
@@ -50,7 +52,7 @@ public final class AuctionMenus {
 		PRICE_LOW("Price: low to high"),
 		PRICE_HIGH("Price: high to low"),
 		NAME("Item name A-Z"),
-		SELLER("Seller name A-Z");
+		SELLER("Player name A-Z");
 
 		final String label;
 
@@ -106,6 +108,7 @@ public final class AuctionMenus {
 		String search = "";
 		String currency = "";
 		int page;
+		boolean buying;
 		Draft draft = new Draft();
 	}
 
@@ -118,6 +121,7 @@ public final class AuctionMenus {
 
 	public static void forget(UUID playerId) {
 		SESSIONS.remove(playerId);
+		BuyOrderMenus.forget(playerId);
 	}
 
 	/** Screens are switched on the next tick so we never replace a menu while it is handling a click. */
@@ -126,7 +130,7 @@ public final class AuctionMenus {
 		for (int i = 0; i < pending; i++) QUEUE.remove().run();
 	}
 
-	static void later(Runnable task) {
+	public static void later(Runnable task) {
 		QUEUE.add(task);
 	}
 
@@ -134,12 +138,12 @@ public final class AuctionMenus {
 		return ModState.get(player.level().getServer());
 	}
 
-	private static void sound(ServerPlayer player, boolean success) {
+	static void sound(ServerPlayer player, boolean success) {
 		player.level().playSound(null, player.blockPosition(),
 				success ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7f, 1f);
 	}
 
-	private static void error(ServerPlayer player, String message) {
+	static void error(ServerPlayer player, String message) {
 		player.sendSystemMessage(text(message, ChatFormatting.RED));
 		sound(player, false);
 	}
@@ -147,26 +151,51 @@ public final class AuctionMenus {
 	// ------------------------------------------------------------------ browser
 
 	public static void openBrowser(ServerPlayer player) {
-		GuiMenu.open(player, "Auctions Browser", 6, menu -> paintBrowser(player, menu));
+		String title = session(player).buying ? "Buy Orders" : "Auctions Browser";
+		GuiMenu.open(player, title, 6, menu -> paintBrowser(player, menu));
 	}
 
-	private static List<Listing> visibleListings(ServerPlayer player) {
+	/** What the browser needs to filter and sort, whether it is a sell or a buy order. */
+	private record Card(ItemStack subject, String priceItem, double unitPrice, String playerName, long created,
+			boolean own, ItemStack icon, Runnable open) {
+	}
+
+	private static List<Card> cards(ServerPlayer player) {
 		Session session = session(player);
-		Comparator<Listing> byTime = Comparator.comparingLong(Listing::created);
-		Comparator<Listing> byCurrency = Comparator.comparing(l -> Stacks.name(l.priceItem()));
-		Comparator<Listing> unitPrice = Comparator.comparingDouble(l -> (double) l.priceCount() / l.offer().getCount());
-		Comparator<Listing> order = switch (session.sort) {
+		if (session.buying) {
+			return state(player).buyOrders.stream().map(o -> {
+				boolean own = o.buyer().equals(player.getUUID());
+				return new Card(new ItemStack(Stacks.item(o.item())), o.payItem(), (double) o.payCount() / o.count(),
+						o.buyerName(), o.created(), own,
+						BuyOrderMenus.display(player, o, own ? "Your order. Click to manage" : "Click to sell"),
+						() -> BuyOrderMenus.openView(player, o.id()));
+			}).toList();
+		}
+		return state(player).listings.stream().map(l -> {
+			boolean own = l.seller().equals(player.getUUID());
+			return new Card(l.offer(), l.priceItem(), (double) l.priceCount() / l.offer().getCount(), l.sellerName(),
+					l.created(), own, display(l, own ? "Your listing. Click to manage" : "Click to view"),
+					() -> openView(player, l.id()));
+		}).toList();
+	}
+
+	private static List<Card> visibleCards(ServerPlayer player) {
+		Session session = session(player);
+		Comparator<Card> byTime = Comparator.comparingLong(Card::created);
+		Comparator<Card> byCurrency = Comparator.comparing(c -> Stacks.name(c.priceItem()));
+		Comparator<Card> unitPrice = Comparator.comparingDouble(Card::unitPrice);
+		Comparator<Card> order = switch (session.sort) {
 			case NEWEST -> byTime.reversed();
 			case OLDEST -> byTime;
 			case PRICE_LOW -> byCurrency.thenComparing(unitPrice);
 			case PRICE_HIGH -> byCurrency.thenComparing(unitPrice.reversed());
-			case NAME -> Comparator.comparing((Listing l) -> l.offer().getHoverName().getString().toLowerCase(Locale.ROOT));
-			case SELLER -> Comparator.comparing((Listing l) -> l.sellerName().toLowerCase(Locale.ROOT));
+			case NAME -> Comparator.comparing((Card c) -> c.subject().getHoverName().getString().toLowerCase(Locale.ROOT));
+			case SELLER -> Comparator.comparing((Card c) -> c.playerName().toLowerCase(Locale.ROOT));
 		};
-		return state(player).listings.stream()
-				.filter(l -> session.category == null || Category.of(l.offer()) == session.category)
-				.filter(l -> session.search.isEmpty() || Stacks.id(l.offer().getItem()).equals(session.search))
-				.filter(l -> session.currency.isEmpty() || l.priceItem().equals(session.currency))
+		return cards(player).stream()
+				.filter(c -> session.category == null || Category.of(c.subject()) == session.category)
+				.filter(c -> session.search.isEmpty() || Stacks.id(c.subject().getItem()).equals(session.search))
+				.filter(c -> session.currency.isEmpty() || c.priceItem().equals(session.currency))
 				.sorted(order)
 				.toList();
 	}
@@ -187,7 +216,7 @@ public final class AuctionMenus {
 
 	private static void paintBrowser(ServerPlayer player, GuiMenu menu) {
 		Session session = session(player);
-		List<Listing> listings = visibleListings(player);
+		List<Card> listings = visibleCards(player);
 		int pages = Math.max(1, (listings.size() + PAGE_SIZE - 1) / PAGE_SIZE);
 		session.page = Math.max(0, Math.min(session.page, pages - 1));
 		Runnable repaint = () -> paintBrowser(player, menu);
@@ -210,16 +239,22 @@ public final class AuctionMenus {
 			int slot = (i / 7) * 9 + 2 + (i % 7);
 			int index = session.page * PAGE_SIZE + i;
 			if (index >= listings.size()) continue;
-			Listing listing = listings.get(index);
-			boolean own = listing.seller().equals(player.getUUID());
-			menu.set(slot, display(listing, own ? "Your listing. Click to manage" : "Click to view"),
-					click -> later(() -> openView(player, listing.id())));
+			Card card = listings.get(index);
+			menu.set(slot, card.icon(), click -> later(card.open()));
 		}
 		// Fill the frame first, then leave unused listing slots truly empty.
 		menu.fillEmpty();
 		for (int i = listings.size() - session.page * PAGE_SIZE; i < PAGE_SIZE; i++) {
 			if (i >= 0) menu.set((i / 7) * 9 + 2 + (i % 7), ItemStack.EMPTY);
 		}
+
+		menu.set(46, icon(session.buying ? "minecraft:writable_book" : "minecraft:emerald",
+				text(session.buying ? "Viewing: Buy Orders" : "Viewing: Sell Orders", ChatFormatting.LIGHT_PURPLE),
+				text("Click to view " + (session.buying ? "sell orders" : "buy orders"), ChatFormatting.YELLOW)), click -> {
+			session.buying = !session.buying;
+			session.page = 0;
+			later(() -> openBrowser(player));
+		});
 
 		if (session.page > 0) {
 			menu.set(47, icon("minecraft:arrow", text("Previous Page", ChatFormatting.GREEN)), click -> {
@@ -250,11 +285,11 @@ public final class AuctionMenus {
 			}
 		});
 
-		menu.set(49, icon("minecraft:golden_horse_armor", text("Create Listing", ChatFormatting.GREEN),
-				text("Sell an item for other items", ChatFormatting.GRAY)), click -> later(() -> openCreate(player)));
+		menu.set(49, icon("minecraft:golden_horse_armor", text("Create Order", ChatFormatting.GREEN),
+				text("Sell an item, or ask to buy one", ChatFormatting.GRAY)), click -> later(() -> openCreateChoice(player)));
 
-		menu.set(50, icon("minecraft:book", text("Manage Listings", ChatFormatting.GREEN),
-				text("View or cancel your listings", ChatFormatting.GRAY)), click -> later(() -> openManage(player)));
+		menu.set(50, icon("minecraft:book", text("Manage Orders", ChatFormatting.GREEN),
+				text("View or cancel your orders", ChatFormatting.GRAY)), click -> later(() -> openManage(player)));
 
 		menu.set(51, claimIcon(player), click -> {
 			claim(player);
@@ -351,7 +386,7 @@ public final class AuctionMenus {
 		}
 	}
 
-	private static void giveOrHold(ServerPlayer player, ItemStack stack) {
+	static void giveOrHold(ServerPlayer player, ItemStack stack) {
 		ItemStack rest = Stacks.insert(player.getInventory(), stack);
 		if (!rest.isEmpty()) {
 			state(player).addToBin(player.getUUID(), rest);
@@ -385,7 +420,7 @@ public final class AuctionMenus {
 			if (bin.size() > 10) lines.add(text("...and " + (bin.size() - 10) + " more stacks", ChatFormatting.GRAY));
 			lines.add(text("Click to collect", ChatFormatting.YELLOW));
 		}
-		ItemStack stack = icon("minecraft:cauldron", text("Claim Earnings", ChatFormatting.GREEN), lines.toArray(Component[]::new));
+		ItemStack stack = icon("minecraft:cauldron", text("Claim Items & Earnings", ChatFormatting.GREEN), lines.toArray(Component[]::new));
 		if (!bin.isEmpty()) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 		return stack;
 	}
@@ -410,23 +445,29 @@ public final class AuctionMenus {
 
 	// ------------------------------------------------------------------ managing
 
-	private static void openManage(ServerPlayer player) {
-		GuiMenu.open(player, "Manage Listings", 6, menu -> paintManage(player, menu));
+	static void openManage(ServerPlayer player) {
+		GuiMenu.open(player, "Manage Orders", 6, menu -> paintManage(player, menu));
 	}
 
 	private static void paintManage(ServerPlayer player, GuiMenu menu) {
 		menu.clear();
-		List<Listing> own = state(player).listings.stream().filter(l -> l.seller().equals(player.getUUID())).toList();
-		for (int i = 0; i < own.size() && i < 45; i++) {
-			Listing listing = own.get(i);
-			menu.set(i, display(listing, "Click to cancel"), click -> later(() -> openView(player, listing.id())));
+		int used = 0;
+		for (Listing listing : state(player).listings) {
+			if (!listing.seller().equals(player.getUUID()) || used >= 45) continue;
+			menu.set(used++, display(listing, "Click to cancel"), click -> later(() -> openView(player, listing.id())));
+		}
+		for (BuyOrder order : state(player).buyOrders) {
+			if (!order.buyer().equals(player.getUUID()) || used >= 45) continue;
+			menu.set(used++, BuyOrderMenus.display(player, order, "Click to cancel"),
+					click -> later(() -> BuyOrderMenus.openView(player, order.id())));
 		}
 		for (int slot = 45; slot < 54; slot++) {
 			menu.set(slot, icon("minecraft:black_stained_glass_pane", Component.literal(" ")));
 		}
 		menu.set(45, icon("minecraft:arrow", text("Go Back", ChatFormatting.GREEN)), click -> later(() -> openBrowser(player)));
-		menu.set(49, icon("minecraft:golden_horse_armor", text("Create Listing", ChatFormatting.GREEN),
-				text(own.size() + "/" + MAX_LISTINGS + " listings used", ChatFormatting.GRAY)), click -> later(() -> openCreate(player)));
+		menu.set(49, icon("minecraft:golden_horse_armor", text("Create Order", ChatFormatting.GREEN),
+				text(ordersUsed(player) + "/" + MAX_LISTINGS + " orders used", ChatFormatting.GRAY)),
+				click -> later(() -> openCreateChoice(player)));
 		menu.set(51, claimIcon(player), click -> {
 			claim(player);
 			paintManage(player, menu);
@@ -434,6 +475,25 @@ public final class AuctionMenus {
 	}
 
 	// ------------------------------------------------------------------ creating
+
+	static long ordersUsed(ServerPlayer player) {
+		UUID id = player.getUUID();
+		return state(player).listings.stream().filter(l -> l.seller().equals(id)).count()
+				+ state(player).buyOrders.stream().filter(o -> o.buyer().equals(id)).count();
+	}
+
+	private static void openCreateChoice(ServerPlayer player) {
+		GuiMenu.open(player, "Create Order", 3, menu -> {
+			menu.set(11, icon("minecraft:emerald", text("Sell Order", ChatFormatting.GREEN),
+					text("Offer an item and name your price", ChatFormatting.GRAY)), click -> later(() -> openCreate(player)));
+			menu.set(15, icon("minecraft:writable_book", text("Buy Order", ChatFormatting.LIGHT_PURPLE),
+					text("Ask for an item and put up the payment", ChatFormatting.GRAY)),
+					click -> later(() -> BuyOrderMenus.openCreate(player)));
+			menu.set(22, icon("minecraft:arrow", text("Go Back", ChatFormatting.GREEN)),
+					click -> later(() -> openBrowser(player)));
+			menu.fillEmpty();
+		});
+	}
 
 	private static void openCreate(ServerPlayer player) {
 		GuiMenu.open(player, "Create Listing", 6, menu -> {
@@ -537,8 +597,8 @@ public final class AuctionMenus {
 			return false;
 		}
 		ModState state = state(player);
-		if (state.listings.stream().filter(l -> l.seller().equals(player.getUUID())).count() >= MAX_LISTINGS) {
-			error(player, "You already have " + MAX_LISTINGS + " listings.");
+		if (ordersUsed(player) >= MAX_LISTINGS) {
+			error(player, "You already have " + MAX_LISTINGS + " orders.");
 			return false;
 		}
 
@@ -564,6 +624,10 @@ public final class AuctionMenus {
 		later(() -> ItemPicker.open(player, purpose, ""));
 	}
 
+	static void pickWanted(ServerPlayer player) {
+		pickItem(player, PICK_WANTED);
+	}
+
 	static void onItemPicked(ServerPlayer player, int purpose, Item item) {
 		Session session = session(player);
 		if (item != Items.AIR) {
@@ -571,12 +635,14 @@ public final class AuctionMenus {
 				case PICK_PRICE -> session.draft.price = item;
 				case PICK_SEARCH -> session.search = Stacks.id(item);
 				case PICK_CURRENCY -> session.currency = Stacks.id(item);
+				case PICK_WANTED -> BuyOrderMenus.setWanted(player, item);
 				default -> {
 				}
 			}
 			session.page = 0;
 		}
 		if (purpose == PICK_PRICE) openCreate(player);
+		else if (purpose == PICK_WANTED) BuyOrderMenus.openCreate(player);
 		else openBrowser(player);
 	}
 }

@@ -1,5 +1,8 @@
 package com.maximquest;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +27,12 @@ public class MaximQuest implements ModInitializer {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
+	private static boolean canTest(CommandSourceStack source) {
+		if (source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return true;
+		ServerPlayer player = source.getPlayer();
+		return player != null && TesterAccess.isTesterHost(player);
+	}
+
 	@Override
 	public void onInitialize() {
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -32,7 +41,11 @@ public class MaximQuest implements ModInitializer {
 			}
 		});
 
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> QuestManager.onJoin(handler.getPlayer()));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			QuestManager.onJoin(handler.getPlayer());
+			// Next tick, once the player has fully joined.
+			AuctionMenus.later(() -> TesterAccess.onJoin(handler.getPlayer()));
+		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			PinnedBars.clear(handler.getPlayer().getUUID());
 			AuctionMenus.forget(handler.getPlayer().getUUID());
@@ -57,19 +70,35 @@ public class MaximQuest implements ModInitializer {
 						QuestBoard.open(context.getSource().getPlayerOrException());
 						return 1;
 					})
-					// Operator-only helpers for testing.
+					// Helpers for testing: operators, or the tester in their own world.
 					.then(Commands.literal("complete")
-							.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+							.requires(MaximQuest::canTest)
 							.executes(context -> {
 								QuestManager.debugComplete(context.getSource().getPlayerOrException());
 								return 1;
 							}))
 					.then(Commands.literal("refresh")
-							.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+							.requires(MaximQuest::canTest)
 							.executes(context -> {
 								QuestManager.debugRefresh(context.getSource().getPlayerOrException());
 								return 1;
-							})));
+							}))
+					.then(Commands.literal("completed")
+							.requires(MaximQuest::canTest)
+							.then(Commands.argument("amount", IntegerArgumentType.integer(0, 100000))
+									.executes(context -> {
+										QuestManager.debugSetCompleted(context.getSource().getPlayerOrException(),
+												IntegerArgumentType.getInteger(context, "amount"));
+										return 1;
+									})))
+					.then(Commands.literal("tokens")
+							.requires(MaximQuest::canTest)
+							.then(Commands.argument("amount", IntegerArgumentType.integer(0, 1000))
+									.executes(context -> {
+										QuestManager.debugSetTokens(context.getSource().getPlayerOrException(),
+												IntegerArgumentType.getInteger(context, "amount"));
+										return 1;
+									}))));
 		});
 	}
 }
