@@ -1,24 +1,8 @@
-# MaximQuest (Fabric, Minecraft 26.3)
-
-## Build on GitHub
-Every push builds the mod. Open the **Actions** tab, click the latest run, and download **MaximQuest**
-under Artifacts. Unzip it to get the jar.
-
-## Build on your own computer
-1. Install **JDK 25**.
-2. Open a terminal in this folder.
-   - Windows: `gradlew.bat build`
-   - macOS / Linux: `./gradlew build` (run `chmod +x gradlew` first if needed)
-3. The mod is `build/libs/MaximQuest-1.4.1.jar`.
-
-The first build downloads Minecraft, so it takes a while.
-
 ## Server
 1. Set up a **Fabric** server for 26.3 (Java 25).
 2. Put the MaximQuest jar and **Fabric API** in the server's `mods` folder, then restart.
 3. Players install nothing. They can join with the normal 26.3 game.
 
-Aternos does not accept custom mod uploads. Use a host that does, or your own computer.
 
 ## Quests
 - `/quests` opens the board.
@@ -44,17 +28,6 @@ Aternos does not accept custom mod uploads. Use a host that does, or your own co
 - Payments, and items for buy orders without enchantments, must be unenchanted, undamaged and not renamed.
 - Enchanted orders accept undamaged, uncursed gear with at least the requested levels.
 - Limit: 28 orders per player. Orders don't expire.
-
-## Testing
-For operators, and for `max1_mm` on any server (built into the mod, no operator rights needed).
-Custom rewards can be any item. Keep the server in online mode so nobody else can use that name.
-- `/quests custom` builds your own quest (objective, item and/or XP reward) in place of one on your board.
-  Custom quests don't count towards milestones.
-- `/quests refresh` rolls a new board.
-- `/quests complete` fills progress on everything except Find quests. Craft quests can then be claimed without
-  the items.
-- `/quests completed <number>` sets your claimed quest count, to test milestones.
-- `/quests tokens <number>` sets your Skip Tokens.
 
 ## Balancing
 All quests, rarity odds and loot tables are in
