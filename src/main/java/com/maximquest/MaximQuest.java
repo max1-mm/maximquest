@@ -36,6 +36,7 @@ public class MaximQuest implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		TesterAccess.announce();
 
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (player instanceof ServerPlayer serverPlayer) {
@@ -72,6 +73,22 @@ public class MaximQuest implements ModInitializer {
 						return 1;
 					})
 					// Helpers for testing: operators and testers (see TesterAccess).
+					// For everyone: turn notifications on or off.
+					.then(Commands.literal("messages")
+							.executes(context -> {
+								QuestManager.showMessagesSetting(context.getSource().getPlayerOrException());
+								return 1;
+							})
+							.then(Commands.literal("on")
+									.executes(context -> {
+										QuestManager.setMessages(context.getSource().getPlayerOrException(), true);
+										return 1;
+									}))
+							.then(Commands.literal("off")
+									.executes(context -> {
+										QuestManager.setMessages(context.getSource().getPlayerOrException(), false);
+										return 1;
+									})))
 					.then(Commands.literal("custom")
 							.requires(MaximQuest::canTest)
 							.executes(context -> {

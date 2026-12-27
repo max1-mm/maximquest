@@ -70,7 +70,7 @@ public final class CustomQuestMenu {
 			ItemStack stack = icon(selected ? "minecraft:writable_book" : "minecraft:paper",
 					text("Quest " + (i + 1) + ": " + QuestManager.title(quest),
 							selected ? ChatFormatting.GREEN : ChatFormatting.WHITE),
-					text("Progress " + quest.progress + "/" + quest.amount, ChatFormatting.GRAY),
+					text("Progress " + QuestManager.shown(player, quest) + "/" + quest.amount, ChatFormatting.GRAY),
 					text(selected ? "Will be replaced" : "Click to replace this one", ChatFormatting.YELLOW));
 			if (selected) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 			menu.set(10 + i, stack, click -> {

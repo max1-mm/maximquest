@@ -22,6 +22,8 @@ public final class Quest {
 	public boolean announced;
 	/** Made with /quests custom; claiming it does not count towards milestones. */
 	public final boolean custom;
+	/** Set by /quests complete: claiming needs no items and takes none. */
+	public boolean filled;
 
 	public Quest(UUID id, QuestType type, String target, int amount, Rarity rarity, int difficulty,
 			String rewardItem, int rewardCount, int xp, int progress, boolean pinned, boolean announced, boolean custom) {
@@ -40,6 +42,13 @@ public final class Quest {
 		this.custom = custom;
 	}
 
+	private Quest(UUID id, QuestType type, String target, int amount, Rarity rarity, int difficulty,
+			String rewardItem, int rewardCount, int xp, int progress, boolean pinned, boolean announced, boolean custom,
+			boolean filled) {
+		this(id, type, target, amount, rarity, difficulty, rewardItem, rewardCount, xp, progress, pinned, announced, custom);
+		this.filled = filled;
+	}
+
 	public static final Codec<Quest> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			UUIDUtil.STRING_CODEC.fieldOf("id").forGetter((Quest q) -> q.id),
 			Codec.STRING.xmap(QuestType::valueOf, QuestType::name).fieldOf("type").forGetter((Quest q) -> q.type),
@@ -53,6 +62,7 @@ public final class Quest {
 			Codec.INT.fieldOf("progress").forGetter((Quest q) -> q.progress),
 			Codec.BOOL.fieldOf("pinned").forGetter((Quest q) -> q.pinned),
 			Codec.BOOL.fieldOf("announced").forGetter((Quest q) -> q.announced),
-			Codec.BOOL.optionalFieldOf("custom", false).forGetter((Quest q) -> q.custom)
+			Codec.BOOL.optionalFieldOf("custom", false).forGetter((Quest q) -> q.custom),
+			Codec.BOOL.optionalFieldOf("filled", false).forGetter((Quest q) -> q.filled)
 	).apply(instance, Quest::new));
 }

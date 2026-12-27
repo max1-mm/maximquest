@@ -147,8 +147,10 @@ public final class QuestManager {
 		if (data.tokenTicks >= TOKEN_TICKS) {
 			data.tokenTicks -= TOKEN_TICKS;
 			data.skipTokens++;
-			player.sendSystemMessage(Component.literal("You earned a Skip Token! You now have " + data.skipTokens + ".")
-					.withStyle(ChatFormatting.AQUA));
+			if (data.messages) {
+				player.sendSystemMessage(Component.literal("You earned a Skip Token! You now have " + data.skipTokens + ".")
+						.withStyle(ChatFormatting.AQUA));
+			}
 		}
 		state(player).setDirty();
 	}
@@ -157,8 +159,34 @@ public final class QuestManager {
 		return Math.max(0, (TOKEN_TICKS - data.tokenTicks + 19) / 20);
 	}
 
+	/**
+	 * The progress to display. A craft quest also needs the items in hand to be claimed, so it only
+	 * reads as full when it can actually be claimed.
+	 */
+	static int shown(ServerPlayer player, Quest quest) {
+		if (quest.type != QuestType.CRAFT || quest.filled) return quest.progress;
+		return Math.min(quest.progress, Stacks.countPlain(player.getInventory(), Stacks.item(quest.target)));
+	}
+
+	/** Whether this player wants unprompted notifications. */
+	public static boolean wantsMessages(ServerPlayer player) {
+		return board(player).messages;
+	}
+
+	public static void setMessages(ServerPlayer player, boolean on) {
+		board(player).messages = on;
+		state(player).setDirty();
+		showMessagesSetting(player);
+	}
+
+	public static void showMessagesSetting(ServerPlayer player) {
+		player.sendSystemMessage(Component.literal("Quest and market notifications are "
+				+ (wantsMessages(player) ? "on. Turn them off with /quests messages off"
+						: "off. Turn them on with /quests messages on")).withStyle(ChatFormatting.YELLOW));
+	}
+
 	static boolean claimable(ServerPlayer player, Quest quest) {
-		return quest.progress >= quest.amount && (!quest.type.consumesItems()
+		return quest.progress >= quest.amount && (quest.filled || !quest.type.consumesItems()
 				|| Stacks.countPlain(player.getInventory(), Stacks.item(quest.target)) >= quest.amount);
 	}
 
@@ -174,24 +202,29 @@ public final class QuestManager {
 					state(player).setDirty();
 				}
 			}
-			if (quest.progress >= quest.amount && !quest.announced) {
+			if (shown(player, quest) >= quest.amount && !quest.announced) {
 				quest.announced = true;
 				state(player).setDirty();
-				player.sendSystemMessage(Component.literal("Quest complete! Type /quests to claim it.")
-						.withStyle(ChatFormatting.GREEN));
-				player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
+				if (data.messages) {
+					player.sendSystemMessage(Component.literal("Quest: " + quest.amount + " x " + targetName(quest)
+							+ " " + quest.type.past + " completed!").withStyle(ChatFormatting.GREEN));
+					player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
+				}
 			}
 		}
 		PinnedBars.update(player, data.quests);
 	}
 
 	static String title(Quest quest) {
-		String target = quest.type == QuestType.KILL
+		return quest.type.verb + " " + quest.amount + " " + targetName(quest);
+	}
+
+	private static String targetName(Quest quest) {
+		return quest.type == QuestType.KILL
 				? BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(quest.target))
 						.map(entity -> ((EntityType<?>) entity).getDescription().getString())
 						.orElse(quest.target)
 				: Stacks.name(quest.target);
-		return quest.type.verb + " " + quest.amount + " " + target;
 	}
 
 	public static void handleAction(ServerPlayer player, int action, UUID questId) {
@@ -235,7 +268,7 @@ public final class QuestManager {
 		// Quests saved by an older build only have one of the two rewards.
 		if (takeXp ? quest.xp <= 0 : quest.rewardItem.isEmpty()) return;
 
-		if (quest.type.consumesItems()) {
+		if (quest.type.consumesItems() && !quest.filled) {
 			Item item = Stacks.item(quest.target);
 			if (Stacks.countPlain(player.getInventory(), item) < quest.amount) {
 				player.sendSystemMessage(Component.literal("You need " + quest.amount + " x " + Stacks.name(quest.target)
@@ -255,7 +288,7 @@ public final class QuestManager {
 		// Custom quests set their own rewards, so they can't be used to farm milestones.
 		if (!quest.custom) {
 			data.completed++;
-			if (data.completed % Milestones.STEP == 0) {
+			if (data.completed % Milestones.STEP == 0 && data.messages) {
 				player.sendSystemMessage(Component.literal("Milestone reached: " + data.completed
 						+ " quests! Claim it under /quests > Milestones.").withStyle(ChatFormatting.GOLD));
 			}
@@ -301,7 +334,9 @@ public final class QuestManager {
 
 	public static void debugComplete(ServerPlayer player) {
 		for (Quest quest : board(player).quests) {
-			if (quest.type != QuestType.COLLECT) quest.progress = quest.amount;
+			if (quest.type == QuestType.COLLECT) continue;
+			quest.progress = quest.amount;
+			quest.filled = true;
 		}
 		state(player).setDirty();
 		update(player);

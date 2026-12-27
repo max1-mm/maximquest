@@ -29,6 +29,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
 import com.maximquest.Stacks;
+import com.maximquest.quest.QuestManager;
 import com.maximquest.data.ModState;
 
 /** All auction house screens and transactions. Everything here runs on the server. */
@@ -379,7 +380,7 @@ public final class AuctionMenus {
 				+ listing.offer().getHoverName().getString(), ChatFormatting.GREEN));
 
 		ServerPlayer seller = buyer.level().getServer().getPlayerList().getPlayer(listing.seller());
-		if (seller != null) {
+		if (seller != null && QuestManager.wantsMessages(seller)) {
 			seller.sendSystemMessage(text(buyer.getName().getString() + " bought your "
 					+ listing.offer().getHoverName().getString() + ". Collect your earnings in /ah.", ChatFormatting.GOLD));
 			sound(seller, true);

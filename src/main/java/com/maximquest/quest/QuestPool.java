@@ -67,16 +67,16 @@ public final class QuestPool {
 		add(CRAFT, COMMON, "ladder", 12, 32);
 		add(CRAFT, COMMON, "stone_pickaxe", 1, 3);
 		add(CRAFT, UNCOMMON, "bucket", 2, 5);
-		add(CRAFT, UNCOMMON, "shield", 1, 3);
+		add(CRAFT, COMMON, "shield", 1, 3);
 		add(CRAFT, UNCOMMON, "rail", 16, 48);
-		add(CRAFT, UNCOMMON, "iron_pickaxe", 1, 2);
-		add(CRAFT, RARE, "piston", 4, 10);
+		add(CRAFT, COMMON, "iron_pickaxe", 1, 2);
+		add(CRAFT, UNCOMMON, "piston", 4, 10);
 		add(CRAFT, RARE, "golden_apple", 2, 4);
 		add(CRAFT, RARE, "bookshelf", 4, 12);
 		add(CRAFT, RARE, "diamond_pickaxe", 1, 1);
-		add(CRAFT, EPIC, "ender_chest", 1, 2);
-		add(CRAFT, EPIC, "jukebox", 1, 2);
-		add(CRAFT, EPIC, "brewing_stand", 2, 4);
+		add(CRAFT, RARE, "ender_chest", 1, 2);
+		add(CRAFT, RARE, "jukebox", 1, 2);
+		add(CRAFT, RARE, "brewing_stand", 2, 4);
 		add(CRAFT, LEGENDARY, "conduit", 1, 1);
 		add(CRAFT, MYTHIC, "beacon", 1, 1);
 		add(CRAFT, MYTHIC, "mace", 1, 1);
@@ -94,7 +94,7 @@ public final class QuestPool {
 		add(MINE, RARE, "deepslate_gold_ore", 4, 12);
 		add(MINE, RARE, "deepslate_lapis_ore", 4, 8);
 		add(MINE, RARE, "deepslate_diamond_ore", 2, 6);
-		add(MINE, RARE, "obsidian", 8, 20);
+		add(MINE, UNCOMMON, "obsidian", 8, 20);
 		add(MINE, EPIC, "emerald_ore", 1, 3);
 		add(MINE, LEGENDARY, "deepslate_emerald_ore", 1, 2);
 		add(MINE, LEGENDARY, "ancient_debris", 2, 5);
@@ -111,13 +111,13 @@ public final class QuestPool {
 		add(FORAGE, UNCOMMON, "cactus", 8, 24);
 		add(FORAGE, UNCOMMON, "pumpkin", 6, 16);
 		add(FORAGE, UNCOMMON, "blue_orchid", 4, 10);
-		add(FORAGE, RARE, "cherry_log", 16, 32);
-		add(FORAGE, RARE, "mangrove_log", 16, 32);
-		add(FORAGE, RARE, "crimson_stem", 16, 32);
-		add(FORAGE, RARE, "warped_stem", 16, 32);
-		add(FORAGE, EPIC, "pale_oak_log", 16, 32);
-		add(FORAGE, EPIC, "spore_blossom", 1, 3);
-		add(FORAGE, LEGENDARY, "chorus_flower", 8, 16);
+		add(FORAGE, UNCOMMON, "cherry_log", 16, 32);
+		add(FORAGE, UNCOMMON, "mangrove_log", 16, 32);
+		add(FORAGE, UNCOMMON, "crimson_stem", 16, 32);
+		add(FORAGE, UNCOMMON, "warped_stem", 16, 32);
+		add(FORAGE, RARE, "pale_oak_log", 16, 32);
+		add(FORAGE, RARE, "spore_blossom", 1, 3);
+		add(FORAGE, EPIC, "chorus_flower", 8, 16);
 
 		add(COLLECT, COMMON, "rotten_flesh", 16, 32);
 		add(COLLECT, COMMON, "bone", 8, 24);
@@ -129,12 +129,12 @@ public final class QuestPool {
 		add(COLLECT, UNCOMMON, "slime_ball", 8, 16);
 		add(COLLECT, RARE, "blaze_rod", 6, 12);
 		add(COLLECT, RARE, "glow_ink_sac", 4, 8);
-		add(COLLECT, RARE, "name_tag", 1, 1);
+		add(COLLECT, COMMON, "name_tag", 2, 5);
 		add(COLLECT, EPIC, "ghast_tear", 2, 5);
 		add(COLLECT, EPIC, "nautilus_shell", 2, 5);
-		add(COLLECT, EPIC, "phantom_membrane", 4, 10);
+		add(COLLECT, RARE, "phantom_membrane", 4, 10);
 		add(COLLECT, LEGENDARY, "echo_shard", 3, 8);
-		add(COLLECT, LEGENDARY, "heart_of_the_sea", 1, 1);
+		add(COLLECT, EPIC, "heart_of_the_sea", 1, 1);
 		add(COLLECT, LEGENDARY, "totem_of_undying", 1, 1);
 		add(COLLECT, MYTHIC, "nether_star", 1, 1);
 		add(COLLECT, MYTHIC, "enchanted_golden_apple", 1, 1);
@@ -164,20 +164,19 @@ public final class QuestPool {
 	private static List<Loot> table(Rarity rarity) {
 		return switch (rarity) {
 			case COMMON -> List.of(
-					new Loot("coal", 46, 6, 16), new Loot("iron_ingot", 39, 2, 6), new Loot("gold_ingot", 14, 1, 4),
-					new Loot("diamond", 0.5, 1, 1), new Loot("emerald", 0.5, 1, 1));
+					new Loot("coal", 45, 6, 16), new Loot("iron_ingot", 40, 2, 5), new Loot("gold_ingot", 15, 1, 3));
 			case UNCOMMON -> List.of(
-					new Loot("iron_ingot", 46, 4, 10), new Loot("gold_ingot", 32, 3, 8),
-					new Loot("diamond", 15, 1, 2), new Loot("emerald", 7, 1, 3));
+					new Loot("iron_ingot", 50, 4, 10), new Loot("gold_ingot", 32, 3, 6),
+					new Loot("emerald", 14, 1, 3), new Loot("diamond", 4, 1, 1));
 			case RARE -> List.of(
-					new Loot("iron_ingot", 28, 8, 20), new Loot("gold_ingot", 30, 6, 14),
-					new Loot("diamond", 26, 2, 4), new Loot("emerald", 16, 3, 8));
+					new Loot("iron_ingot", 30, 8, 16), new Loot("gold_ingot", 32, 6, 12),
+					new Loot("emerald", 24, 3, 6), new Loot("diamond", 14, 1, 2));
 			case EPIC -> List.of(
-					new Loot("gold_ingot", 25, 12, 24), new Loot("diamond", 42, 3, 7),
-					new Loot("emerald", 29, 6, 14), new Loot("netherite_scrap", 4, 1, 1));
+					new Loot("gold_ingot", 20, 14, 24), new Loot("diamond", 45, 3, 6),
+					new Loot("emerald", 30, 8, 14), new Loot("netherite_scrap", 5, 1, 1));
 			case LEGENDARY -> List.of(
-					new Loot("diamond", 40, 6, 14), new Loot("emerald", 32, 12, 24),
-					new Loot("netherite_scrap", 22, 1, 3), new Loot("netherite_ingot", 6, 1, 1));
+					new Loot("diamond", 45, 8, 14), new Loot("emerald", 27, 16, 28),
+					new Loot("netherite_scrap", 22, 2, 3), new Loot("netherite_ingot", 6, 1, 1));
 			case MYTHIC -> List.of(
 					new Loot("diamond", 30, 16, 32), new Loot("emerald", 25, 24, 48),
 					new Loot("netherite_ingot", 45, 1, 4));
@@ -245,9 +244,9 @@ public final class QuestPool {
 		if (entry.netheriteMax() > 0) {
 			rewardItem = "minecraft:netherite_ingot";
 			rewardCount = between(random, entry.netheriteMin(), entry.netheriteMax());
-			xp = rewardCount * XP_PER_NETHERITE;
+			xp = (int) Math.round(rewardCount * XP_PER_NETHERITE / 3.0);
 		} else {
-			xp = (int) (between(random, entry.rarity().minXp, entry.rarity().maxXp) * bonus);
+			xp = (int) Math.round((int) (between(random, entry.rarity().minXp, entry.rarity().maxXp) * bonus) / 3.0);
 			List<Loot> table = table(entry.rarity());
 			double total = table.stream().mapToDouble(Loot::weight).sum();
 			double roll = random.nextDouble() * total;

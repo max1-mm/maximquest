@@ -24,6 +24,7 @@ import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import com.maximquest.Stacks;
+import com.maximquest.quest.QuestManager;
 import com.maximquest.data.ModState;
 
 /** Creating, filling and cancelling buy orders. */
@@ -398,7 +399,7 @@ final class BuyOrderMenus {
 		seller.sendSystemMessage(text("Sold " + order.count() + " x " + Stacks.name(order.item()), ChatFormatting.GREEN));
 
 		ServerPlayer buyer = seller.level().getServer().getPlayerList().getPlayer(order.buyer());
-		if (buyer != null) {
+		if (buyer != null && QuestManager.wantsMessages(buyer)) {
 			buyer.sendSystemMessage(text(seller.getName().getString() + " filled your order for "
 					+ Stacks.name(order.item()) + ". Collect it in /ah.", ChatFormatting.GOLD));
 			AuctionMenus.sound(buyer, true);

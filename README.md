@@ -9,7 +9,7 @@ under Artifacts. Unzip it to get the jar.
 2. Open a terminal in this folder.
    - Windows: `gradlew.bat build`
    - macOS / Linux: `./gradlew build` (run `chmod +x gradlew` first if needed)
-3. The mod is `build/libs/MaximQuest-1.3.2.jar`.
+3. The mod is `build/libs/MaximQuest-1.4.1.jar`.
 
 The first build downloads Minecraft, so it takes a while.
 
@@ -22,6 +22,8 @@ Aternos does not accept custom mod uploads. Use a host that does, or your own co
 
 ## Quests
 - `/quests` opens the board.
+- `/quests messages on|off` turns completion, Skip Token, milestone and market notifications on or off.
+- Optional: a player who also installs the mod gets **Open Quest Board** (**J**) in the Controls menu.
 - Or press **Quick Actions** (**G** by default) and click Quest Board. Each player can rebind it under
   Options > Controls > Key Binds.
 - When you claim a quest, choose the items or the XP.
@@ -49,7 +51,8 @@ Custom rewards can be any item. Keep the server in online mode so nobody else ca
 - `/quests custom` builds your own quest (objective, item and/or XP reward) in place of one on your board.
   Custom quests don't count towards milestones.
 - `/quests refresh` rolls a new board.
-- `/quests complete` fills progress on everything except Find quests.
+- `/quests complete` fills progress on everything except Find quests. Craft quests can then be claimed without
+  the items.
 - `/quests completed <number>` sets your claimed quest count, to test milestones.
 - `/quests tokens <number>` sets your Skip Tokens.
 

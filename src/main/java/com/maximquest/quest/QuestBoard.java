@@ -42,7 +42,7 @@ public final class QuestBoard {
 		for (int i = 0; i < data.quests.size() && i < 8; i++) {
 			Quest quest = data.quests.get(i);
 			int slot = (1 + (i / 4) * 2) * 9 + 1 + (i % 4) * 2;
-			menu.set(slot, questIcon(quest), click -> act(player, menu, QuestManager.ACTION_PIN, quest));
+			menu.set(slot, questIcon(player, quest), click -> act(player, menu, QuestManager.ACTION_PIN, quest));
 			button(player, menu, slot + 9, data, quest);
 		}
 
@@ -204,7 +204,7 @@ public final class QuestBoard {
 		AuctionMenus.later(() -> open(player));
 	}
 
-	private static ItemStack questIcon(Quest quest) {
+	private static ItemStack questIcon(ServerPlayer player, Quest quest) {
 		String id = quest.target;
 		if (quest.type == QuestType.KILL) {
 			id = switch (quest.target) {
@@ -216,7 +216,8 @@ public final class QuestBoard {
 		}
 		if (new ItemStack(Stacks.item(id)).isEmpty()) id = "minecraft:iron_sword";
 
-		int filled = (int) (10L * quest.progress / quest.amount);
+		int progress = QuestManager.shown(player, quest);
+		int filled = (int) (10L * progress / quest.amount);
 		List<String> rewards = new ArrayList<>();
 		if (!quest.rewardItem.isEmpty()) rewards.add(quest.rewardCount + " x " + Stacks.name(quest.rewardItem));
 		if (quest.xp > 0) rewards.add(quest.xp + " XP");
@@ -224,7 +225,7 @@ public final class QuestBoard {
 				text(quest.custom ? "Custom quest"
 								: quest.rarity.label + "  " + "★".repeat(quest.difficulty) + "☆".repeat(6 - quest.difficulty),
 						ChatFormatting.GRAY),
-				text("■".repeat(filled) + "□".repeat(10 - filled) + " " + quest.progress + "/" + quest.amount,
+				text("■".repeat(filled) + "□".repeat(10 - filled) + " " + progress + "/" + quest.amount,
 						ChatFormatting.GREEN),
 				text("Reward: " + String.join(" or ", rewards), ChatFormatting.GOLD),
 				text(quest.pinned ? "Pinned. Click to unpin" : "Click to pin", ChatFormatting.YELLOW));

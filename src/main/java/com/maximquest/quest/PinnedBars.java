@@ -26,13 +26,14 @@ public final class PinnedBars {
 		for (Quest quest : quests) {
 			if (!quest.pinned) continue;
 			keep.add(quest.id);
-			boolean done = quest.progress >= quest.amount;
+			int progress = QuestManager.shown(player, quest);
+			boolean done = progress >= quest.amount;
 			Component name = Component.literal(QuestManager.title(quest) + "  "
-					+ (done ? "Done! /quests" : quest.progress + "/" + quest.amount));
+					+ (done ? "Done! /quests" : progress + "/" + quest.amount));
 			ServerBossEvent bar = bars.computeIfAbsent(quest.id, id -> new ServerBossEvent(
 					UUID.randomUUID(), name, color(quest.rarity), BossEvent.BossBarOverlay.PROGRESS));
 			bar.setName(name);
-			bar.setProgress(Math.min(1f, (float) quest.progress / quest.amount));
+			bar.setProgress(Math.min(1f, (float) progress / quest.amount));
 			bar.addPlayer(player);
 		}
 
