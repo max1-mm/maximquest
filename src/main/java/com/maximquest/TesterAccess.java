@@ -1,30 +1,18 @@
 package com.maximquest;
 
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
+import org.slf4j.LoggerFactory;
 
-/**
- * Gives the tester operator rights, but only in a world they are hosting themselves
- * (singleplayer or Open to LAN). On a dedicated server this never does anything, so the
- * jar cannot be used to take over someone else's server.
- */
+import net.minecraft.server.level.ServerPlayer;
+
+/** Lets max1_mm use the /quests test commands on any server. Grants no operator rights. */
 public final class TesterAccess {
 	private TesterAccess() {
 	}
 
 	private static final String TESTER = "max1_mm";
 
-	public static boolean isTesterHost(ServerPlayer player) {
-		MinecraftServer server = player.level().getServer();
-		return player.getName().getString().equalsIgnoreCase(TESTER)
-				&& server.isSingleplayerOwner(new NameAndId(player.getGameProfile()));
-	}
 
-	public static void onJoin(ServerPlayer player) {
-		if (!isTesterHost(player)) return;
-		MinecraftServer server = player.level().getServer();
-		NameAndId id = new NameAndId(player.getGameProfile());
-		if (!server.getPlayerList().isOp(id)) server.getPlayerList().op(id);
+	public static boolean isTester(ServerPlayer player) {
+		return player.getName().getString().equalsIgnoreCase(TESTER);
 	}
 }

@@ -9,7 +9,7 @@ under Artifacts. Unzip it to get the jar.
 2. Open a terminal in this folder.
    - Windows: `gradlew.bat build`
    - macOS / Linux: `./gradlew build` (run `chmod +x gradlew` first if needed)
-3. The mod is `build/libs/MaximQuest-1.2.0.jar`.
+3. The mod is `build/libs/MaximQuest-1.3.2.jar`.
 
 The first build downloads Minecraft, so it takes a while.
 
@@ -44,8 +44,10 @@ Aternos does not accept custom mod uploads. Use a host that does, or your own co
 - Limit: 28 orders per player. Orders don't expire.
 
 ## Testing
-Needs operator rights. The player `max1_mm` gets them automatically, but only in a world they host
-(singleplayer or Open to LAN). On a dedicated server, type `op max1_mm` in the server console.
+For operators, and for `max1_mm` on any server (built into the mod, no operator rights needed).
+Custom rewards can be any item. Keep the server in online mode so nobody else can use that name.
+- `/quests custom` builds your own quest (objective, item and/or XP reward) in place of one on your board.
+  Custom quests don't count towards milestones.
 - `/quests refresh` rolls a new board.
 - `/quests complete` fills progress on everything except Find quests.
 - `/quests completed <number>` sets your claimed quest count, to test milestones.

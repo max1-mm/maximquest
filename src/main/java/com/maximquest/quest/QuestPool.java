@@ -51,6 +51,11 @@ public final class QuestPool {
 		if (type == MINE || type == FORAGE) TRACKED_BLOCKS.add("minecraft:" + target);
 	}
 
+	/** Custom mining quests can target blocks outside the pool. */
+	static void track(String id) {
+		TRACKED_BLOCKS.add(id);
+	}
+
 	public static boolean isTrackedBlock(String id) {
 		return TRACKED_BLOCKS.contains(id);
 	}
@@ -266,6 +271,6 @@ public final class QuestPool {
 		}
 
 		return new Quest(UUID.randomUUID(), entry.type(), entry.target(), amount, entry.rarity(), difficulty,
-				rewardItem, rewardCount, xp, 0, false, false);
+				rewardItem, rewardCount, xp, 0, false, false, false);
 	}
 }

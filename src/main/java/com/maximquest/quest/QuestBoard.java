@@ -221,7 +221,8 @@ public final class QuestBoard {
 		if (!quest.rewardItem.isEmpty()) rewards.add(quest.rewardCount + " x " + Stacks.name(quest.rewardItem));
 		if (quest.xp > 0) rewards.add(quest.xp + " XP");
 		List<Component> lines = List.of(
-				text(quest.rarity.label + "  " + "★".repeat(quest.difficulty) + "☆".repeat(6 - quest.difficulty),
+				text(quest.custom ? "Custom quest"
+								: quest.rarity.label + "  " + "★".repeat(quest.difficulty) + "☆".repeat(6 - quest.difficulty),
 						ChatFormatting.GRAY),
 				text("■".repeat(filled) + "□".repeat(10 - filled) + " " + quest.progress + "/" + quest.amount,
 						ChatFormatting.GREEN),
@@ -229,7 +230,7 @@ public final class QuestBoard {
 				text(quest.pinned ? "Pinned. Click to unpin" : "Click to pin", ChatFormatting.YELLOW));
 
 		Component name = Component.literal(QuestManager.title(quest))
-				.withStyle(style -> style.withColor(quest.rarity.hudColor & 0xFFFFFF));
+				.withStyle(style -> style.withColor(quest.custom ? 0x55FFFF : quest.rarity.hudColor & 0xFFFFFF));
 		ItemStack stack = icon(id, name, lines.toArray(Component[]::new));
 		if (quest.pinned) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 		return stack;

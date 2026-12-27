@@ -57,7 +57,8 @@ public final class QuestManager {
 		}
 		// Copper rewards were removed; convert any saved by an older version.
 		for (Quest quest : data.quests) {
-			if (quest.rewardItem.equals("minecraft:copper_ingot")) {
+			if (quest.custom && quest.type == QuestType.MINE) QuestPool.track(quest.target);
+			if (!quest.custom && quest.rewardItem.equals("minecraft:copper_ingot")) {
 				quest.rewardItem = "minecraft:iron_ingot";
 				quest.rewardCount = Math.max(1, quest.rewardCount / 2);
 				state.setDirty();
@@ -251,12 +252,27 @@ public final class QuestManager {
 		}
 
 		player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1f, 1f);
-		data.completed++;
-		if (data.completed % Milestones.STEP == 0) {
-			player.sendSystemMessage(Component.literal("Milestone reached: " + data.completed
-					+ " quests! Claim it under /quests > Milestones.").withStyle(ChatFormatting.GOLD));
+		// Custom quests set their own rewards, so they can't be used to farm milestones.
+		if (!quest.custom) {
+			data.completed++;
+			if (data.completed % Milestones.STEP == 0) {
+				player.sendSystemMessage(Component.literal("Milestone reached: " + data.completed
+						+ " quests! Claim it under /quests > Milestones.").withStyle(ChatFormatting.GOLD));
+			}
 		}
 		replace(data, quest);
+	}
+
+	static void createCustom(ServerPlayer player, UUID replaced, QuestType type, String target, int amount,
+			String rewardItem, int rewardCount, int xp) {
+		PlayerQuests data = board(player);
+		Quest old = find(data, replaced);
+		if (old == null) return;
+		if (type == QuestType.MINE) QuestPool.track(target);
+		data.quests.set(data.quests.indexOf(old), new Quest(UUID.randomUUID(), type, target, amount, Rarity.COMMON, 1,
+				rewardItem, rewardCount, xp, 0, old.pinned, false, true));
+		state(player).setDirty();
+		update(player);
 	}
 
 	/** Gives items, holding anything that doesn't fit in the auction house escrow. */

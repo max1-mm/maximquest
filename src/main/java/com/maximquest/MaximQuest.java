@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 import com.maximquest.market.AuctionMenus;
+import com.maximquest.quest.CustomQuestMenu;
 import com.maximquest.quest.PinnedBars;
 import com.maximquest.quest.QuestBoard;
 import com.maximquest.quest.QuestManager;
@@ -30,11 +31,12 @@ public class MaximQuest implements ModInitializer {
 	private static boolean canTest(CommandSourceStack source) {
 		if (source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return true;
 		ServerPlayer player = source.getPlayer();
-		return player != null && TesterAccess.isTesterHost(player);
+		return player != null && TesterAccess.isTester(player);
 	}
 
 	@Override
 	public void onInitialize() {
+
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (player instanceof ServerPlayer serverPlayer) {
 				QuestManager.onBlockBroken(serverPlayer, pos, state);
@@ -43,11 +45,10 @@ public class MaximQuest implements ModInitializer {
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			QuestManager.onJoin(handler.getPlayer());
-			// Next tick, once the player has fully joined.
-			AuctionMenus.later(() -> TesterAccess.onJoin(handler.getPlayer()));
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			PinnedBars.clear(handler.getPlayer().getUUID());
+			CustomQuestMenu.forget(handler.getPlayer().getUUID());
 			AuctionMenus.forget(handler.getPlayer().getUUID());
 		});
 
@@ -70,7 +71,13 @@ public class MaximQuest implements ModInitializer {
 						QuestBoard.open(context.getSource().getPlayerOrException());
 						return 1;
 					})
-					// Helpers for testing: operators, or the tester in their own world.
+					// Helpers for testing: operators and testers (see TesterAccess).
+					.then(Commands.literal("custom")
+							.requires(MaximQuest::canTest)
+							.executes(context -> {
+								CustomQuestMenu.open(context.getSource().getPlayerOrException());
+								return 1;
+							}))
 					.then(Commands.literal("complete")
 							.requires(MaximQuest::canTest)
 							.executes(context -> {
